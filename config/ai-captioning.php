@@ -97,7 +97,7 @@ return [
         // From 2026-12-01 Google routes gemini-2.5-flash requests to Gemini 3.5 Flash-Lite.
         'gemini-2.5-flash' => ['input_per_million' => 0.30, 'output_per_million' => 2.50, 'per_image' => null],
         'gemini-2.5-flash-lite' => ['input_per_million' => 0.10, 'output_per_million' => 0.40, 'per_image' => null],
-        // gemini-3.5-flash (laravel/ai's default Gemini model) was not on the pricing page on 2026-11-13; priced like
+        // gemini-3.5-flash (laravel/ai 0.8's default Gemini model) was not on the pricing page on 2026-11-13; priced like
         // the most expensive Flash model so the budget errs high. Prefer a listed model (e.g. gemini-3.5-flash-lite).
         'gemini-3.5-flash' => ['input_per_million' => 1.50, 'output_per_million' => 7.50, 'per_image' => null],
     ],
