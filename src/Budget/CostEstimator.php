@@ -10,9 +10,12 @@ use Stolic\AiCaptioning\Data\CostEstimate;
 /**
  * Estimates the USD cost of one describe call from the reported token usage and config('ai-captioning.pricing').
  *
- * cost = (prompt + cached input tokens) / 1M x input price
- *      + (completion + reasoning tokens) / 1M x output price
+ * cost = input tokens / 1M x input price
+ *      + output tokens / 1M x output price
  *      + per-image price
+ *
+ * laravel/ai 1.x reports complete counts: Usage::$inputTokens includes cached and cache-written tokens (all
+ * counted at the full input price) and Usage::$outputTokens includes reasoning tokens.
  *
  * Without a price for the model, or without usage (all zeros, as fakes and some providers report),
  * the flat config('ai-captioning.budget.fallback_cost_usd') is used, so a call is never counted as free.
@@ -23,8 +26,8 @@ final class CostEstimator
     {
         $provider = (string) $provider;
         $model = (string) $model;
-        $inputTokens = $usage === null ? 0 : $usage->promptTokens + $usage->cacheReadInputTokens + $usage->cacheWriteInputTokens;
-        $outputTokens = $usage === null ? 0 : $usage->completionTokens + $usage->reasoningTokens;
+        $inputTokens = $usage === null ? 0 : $usage->inputTokens;
+        $outputTokens = $usage === null ? 0 : $usage->outputTokens;
         $price = $this->priceFor($provider, $model);
 
         if ($price === null || $inputTokens + $outputTokens === 0) {
