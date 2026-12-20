@@ -2,7 +2,7 @@
 
 All notable changes to `apistolic/stolic-ai-captioning-plugin` are documented here. The package follows semantic versioning.
 
-## Unreleased (suggested 0.3.0)
+## 0.3.0 (2026-12-20)
 
 ### Requires laravel/ai 1.x
 
