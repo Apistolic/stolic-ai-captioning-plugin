@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Ai\Responses\Data\Meta;
+use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\Data\Usage;
 use Laravel\Ai\Responses\StructuredTextResponse;
 use Stolic\AiCaptioning\Agents\ImageDescriberAgent;
@@ -31,7 +32,7 @@ function fakeAgentWithUsage(int $inputTokens = 1_000_000, int $outputTokens = 0,
     ImageDescriberAgent::fake(fn (): StructuredTextResponse => new StructuredTextResponse(
         $fields,
         (string) json_encode($fields),
-        new Usage(promptTokens: $inputTokens, completionTokens: $outputTokens),
+        new TextUsage(inputTokens: $inputTokens, outputTokens: $outputTokens),
         new Meta('gemini', $model),
     ));
 }
@@ -46,14 +47,15 @@ beforeEach(function (): void {
 });
 
 it('estimates the cost from token usage and the model price', function (): void {
-    $estimate = app(CostEstimator::class)->estimate('gemini', 'test-model', new Usage(
-        promptTokens: 1000,
-        completionTokens: 200,
+    $estimate = app(CostEstimator::class)->estimate('gemini', 'test-model', new TextUsage(
+        inputTokens: 1500,
+        outputTokens: 500,
         cacheReadInputTokens: 500,
         reasoningTokens: 300,
     ));
 
-    // (1000 + 500) / 1M x $1 + (200 + 300) / 1M x $4 + $0.0005 per image
+    // laravel/ai's totals already include the 500 cached input and 300 reasoning tokens; they are not added again.
+    // 1500 / 1M x $1 + 500 / 1M x $4 + $0.0005 per image
     expect($estimate->usd)->toBe(0.004)
         ->and($estimate->inputTokens)->toBe(1500)
         ->and($estimate->outputTokens)->toBe(500)
@@ -66,7 +68,7 @@ it('uses the flat fallback when the model has no price or no usage was reported'
     expect($estimate->usd)->toBe(0.002)
         ->and($estimate->isFallback())->toBeTrue();
 })->with([
-    'unpriced model' => ['unknown-model', new Usage(promptTokens: 1000, completionTokens: 100)],
+    'unpriced model' => ['unknown-model', new Usage(inputTokens: 1000, outputTokens: 100)],
     'no usage' => ['test-model', null],
     'zero usage (fakes, some providers)' => ['test-model', new Usage],
 ]);
@@ -87,7 +89,7 @@ it('adds each call to the ledger and passes usage and cost to ImageDescribed', f
         ->and(app(AiCaptioning::class)->spend())->toBe(0.005) // 2 x (0.001 + 0.001 + 0.0005)
         ->and(app(AiCaptioning::class)->spend('total'))->toBe(0.005);
 
-    Event::assertDispatched(ImageDescribed::class, fn (ImageDescribed $event): bool => $event->description->usage?->promptTokens === 1000
+    Event::assertDispatched(ImageDescribed::class, fn (ImageDescribed $event): bool => $event->description->usage?->inputTokens === 1000
         && $event->cost?->usd === 0.0025
         && $event->cost->source === CostEstimate::SOURCE_USAGE);
 });

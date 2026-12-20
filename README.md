@@ -9,7 +9,7 @@ When an image is added to a configured collection, a vision model suggests a cap
 ## Requirements
 
 - PHP 8.4+, Laravel 12 or 13
-- `laravel/ai` ^0.8, `spatie/laravel-medialibrary` ^11
+- `laravel/ai` ^1.6, `spatie/laravel-medialibrary` ^11
 - Optional: `filament/filament` ^5 for the classes in `Stolic\AiCaptioning\Filament`
 - Optional: the PHP `imagick` extension (and `dom`) for branding (`Stolic\AiCaptioning\Branding`); SVG logos need an ImageMagick build with an SVG delegate (librsvg)
 
@@ -46,10 +46,10 @@ The package calls the model through `laravel/ai`, so the key lives in the host a
 
    ```dotenv
    GEMINI_API_KEY=your-key
-   GEMINI_MODEL=gemini-3.5-flash-lite   # optional; laravel/ai's default is gemini-3.5-flash
+   AI_CAPTIONING_MODEL=gemini-3.5-flash-lite   # optional; without it laravel/ai's default Gemini model is used (gemini-4-hydrogen in laravel/ai 1.6)
    ```
 
-   `config/ai.php` (from `laravel/ai`) reads these for its `gemini` provider. If you choose a model, make sure it has an entry in this package's `pricing` config, or the budget uses the flat fallback price.
+   `config/ai.php` (from `laravel/ai`) reads the key for its `gemini` provider; `AI_CAPTIONING_MODEL` sets the `default` profile's model. If you choose a model, make sure it has an entry in this package's `pricing` config, or the budget uses the flat fallback price.
 6. Check it: turn captioning on in the host app, then `php artisan ai-captioning:describe … --limit=1 --apply` and look for the `ImageDescribed` event (the host's API log) and the spend in `php artisan ai-captioning:budget`.
 
 The package's tests never call Google: they fake the agent and use a dummy key from `phpunit.xml`.
@@ -126,14 +126,14 @@ Every describe call is estimated in USD and stored in a durable ledger (`ai_capt
 **Cost of one call** (`Budget\CostEstimator`), from the token usage laravel/ai reports on the response (`$response->usage`, passed on as `ImageDescription::$usage`):
 
 ```
-input  = prompt tokens + cached input tokens (counted at the full input price)
-output = completion tokens + reasoning ("thinking") tokens
+input  = Usage::$inputTokens (laravel/ai's total, including cached input tokens; all counted at the full input price)
+output = Usage::$outputTokens (laravel/ai's total, including reasoning ("thinking") tokens)
 usd    = input / 1M x input_per_million + output / 1M x output_per_million + per_image
 ```
 
 When the model has no `pricing` entry, or the provider reported no usage (zero tokens, as fakes do), the flat `budget.fallback_cost_usd` is counted instead. A call that throws is counted at the fallback too, since the provider may have charged for it. The estimate never counts a call as free.
 
-> **Check the prices.** The shipped `pricing` values were checked on 2026-11-13 against Google's Gemini pricing page (paid Standard tier). Prices change: re-check the page and your invoices, and add an entry for any model you use. `gemini-3.5-flash` (laravel/ai's default Gemini model) wasn't listed on that page, so it is priced like the most expensive Flash model; prefer a listed model such as `gemini-3.5-flash-lite`. Keys may be `model` or `provider/model`.
+> **Check the prices.** The shipped `pricing` values were checked on 2026-11-13 against Google's Gemini pricing page (paid Standard tier). Prices change: re-check the page and your invoices, and add an entry for any model you use. `gemini-3.5-flash` (laravel/ai 0.8's default Gemini model) wasn't listed on that page, so it is priced like the most expensive Flash model. laravel/ai 1.6's default Gemini model, `gemini-4-hydrogen`, has no `pricing` entry, so without a chosen model the budget counts the flat fallback; prefer a listed model such as `gemini-3.5-flash-lite`. Keys may be `model` or `provider/model`.
 
 **Rules:**
 
@@ -310,7 +310,7 @@ $panel->widgets([AiCaptionSpendWidget::class]);
 
 ## Example: a custom profile (room classification)
 
-An app that classified rooms with its own agent (as stolic-homes did) can use a profile instead; this needs `laravel/ai` ^0.8:
+An app that classified rooms with its own agent (as stolic-homes did) can use a profile instead; this needs `laravel/ai` ^1.6:
 
 ```php
 'room' => [

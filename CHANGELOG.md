@@ -2,6 +2,17 @@
 
 All notable changes to `apistolic/stolic-ai-captioning-plugin` are documented here. The package follows semantic versioning.
 
+## Unreleased (suggested 0.3.0)
+
+### Requires laravel/ai 1.x
+
+- `laravel/ai` constraint `^0.8` → `^1.6`. Host apps must move to laravel/ai 1.x too (see its [upgrade guide](https://github.com/laravel/ai/blob/1.x/UPGRADE.md)); this version cannot be installed alongside laravel/ai 0.x.
+- `Budget\CostEstimator` reads laravel/ai 1.x's `Usage::$inputTokens` / `$outputTokens`. These totals already include cached / cache-written input tokens and reasoning tokens, which 0.x reported separately and the estimator added, so estimates are unchanged: cached input is still counted at the full input price, reasoning at the output price.
+- `ImageDescription::$usage` is now laravel/ai's `TextUsage` (a `Usage` subclass) for the default describer; the property type stays `?Usage`. `ImageDescription::toArray()['usage']` now has laravel/ai 1.x's keys (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, …) instead of `prompt_tokens` / `completion_tokens`.
+- Custom describers that build a `Usage` themselves: use `new Usage(inputTokens: …, outputTokens: …)` or `new TextUsage(…)` (laravel/ai 1.x names).
+- Note: laravel/ai 1.x changed its default Gemini text model (`gemini-4-hydrogen` in 1.6, was `gemini-3.5-flash`) and now calls Gemini through the Interactions API. The `default` profile uses laravel/ai's default model when `AI_CAPTIONING_MODEL` is unset, and that model has no `pricing` entry, so the budget counts `budget.fallback_cost_usd` per call. Set `AI_CAPTIONING_MODEL` (e.g. `gemini-3.5-flash-lite`) to keep a priced model.
+- README: the model is set with `AI_CAPTIONING_MODEL` (laravel/ai's `config/ai.php` does not read `GEMINI_MODEL`).
+
 ## 0.2.0 (2026-11-13)
 
 - Gemini prices in `pricing` checked against Google's pricing page (2026-11-13); README section on getting and restricting a Gemini API key.
